@@ -11,7 +11,7 @@ from flask import Flask, Response, abort, jsonify, request, send_from_directory,
 from flask_migrate import Migrate
 from flask_socketio import SocketIO
 from flask_sqlalchemy import SQLAlchemy
-from sqlalchemy import inspect, text
+from sqlalchemy import event, inspect, text
 from sqlalchemy.engine import make_url
 from werkzeug.security import generate_password_hash
 
@@ -27,23 +27,55 @@ def _configure_database_pool(app):
         return
 
     options = dict(app.config.get("SQLALCHEMY_ENGINE_OPTIONS") or {})
-    # Gunicorn corre con `--threads 100` (ver render.yaml). Si el pool ofrece
-    # menos conexiones que hilos, las peticiones sobrantes esperan 30 s y luego
-    # responden Error 500 ("QueuePool limit reached"). El tope por defecto
-    # (20 + 80) acompana ese numero de hilos para que ninguna peticion se quede
-    # sin conexion, sobre todo en las paginas del panel administrativo.
+    # Gunicorn corre con `--threads 100` (ver render.yaml): el pool debe ofrecer
+    # suficientes conexiones para que ninguna peticion se quede esperando una.
     options.setdefault("pool_size", int(os.getenv("SQLALCHEMY_POOL_SIZE", "20")))
     options.setdefault("max_overflow", int(os.getenv("SQLALCHEMY_MAX_OVERFLOW", "80")))
     options.setdefault("pool_timeout", float(os.getenv("SQLALCHEMY_POOL_TIMEOUT", "30")))
     # Recicla conexiones antiguas para no reutilizar una conexion rota.
     options.setdefault("pool_recycle", int(os.getenv("SQLALCHEMY_POOL_RECYCLE", "1800")))
     if database_url.get_backend_name() == "sqlite":
-        # SQLite bloquea el archivo mientras escribe: con esta espera el escritor
-        # aguanta a que se libere en vez de fallar con "database is locked".
+        # SQLite bloquea el archivo mientras escribe. Con `timeout` el escritor
+        # aguanta a que se libere en vez de fallar con "database is locked"; el
+        # modo WAL de `_configure_sqlite_pragmas` evita la mayoria de choques.
         connect_args = dict(options.get("connect_args") or {})
         connect_args.setdefault("timeout", float(os.getenv("SQLITE_BUSY_TIMEOUT", "15")))
         options["connect_args"] = connect_args
     app.config["SQLALCHEMY_ENGINE_OPTIONS"] = options
+
+
+def _configure_sqlite_pragmas(app):
+    """Configura SQLite para que leer y escribir no se bloqueen entre si.
+
+    En el modo de diario por defecto, mientras se atiende una peticion la
+    consulta deja una transaccion abierta y retiene el bloqueo de lectura. Eso
+    hace que cualquier escritura espere y termine fallando con
+    "sqlite3.OperationalError: database is locked" (el Error 500 que tumbaba el
+    ingreso al panel: alli se graba `ultimo_acceso_en`). Con WAL los lectores y
+    el escritor avanzan a la vez, que es lo que necesita un servidor con varios
+    hilos atendiendo a la vez.
+    """
+    if make_url(app.config["SQLALCHEMY_DATABASE_URI"]).get_backend_name() != "sqlite":
+        return
+
+    # Se obtiene el engine de la app para escuchar solo sus conexiones (no las
+    # de otros engines que pudieran existir en el proceso).
+    with app.app_context():
+        engine = db.engine
+
+    @event.listens_for(engine, "connect")
+    def _aplicar_pragmas(dbapi_connection, connection_record):
+        cursor = dbapi_connection.cursor()
+        try:
+            # WAL: lectores y un escritor en paralelo (el ajuste queda guardado
+            # en el archivo, pero se repite por conexion para asegurarlo).
+            cursor.execute("PRAGMA journal_mode=WAL")
+            # WAL ya es seguro con `synchronous=NORMAL` y ademas es mas rapido.
+            cursor.execute("PRAGMA synchronous=NORMAL")
+            # Si aun hay choque, espera antes de rendirse.
+            cursor.execute(f"PRAGMA busy_timeout={int(float(os.getenv('SQLITE_BUSY_TIMEOUT', '15')) * 1000)}")
+        finally:
+            cursor.close()
 
 
 def create_app(config_object=None):
@@ -63,6 +95,7 @@ def create_app(config_object=None):
     _register_security_headers(app)
     _register_csrf(app)
     db.init_app(app)
+    _configure_sqlite_pragmas(app)
     migrate.init_app(app, db)
     socketio.init_app(
         app,
