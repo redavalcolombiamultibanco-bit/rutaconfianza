@@ -4025,20 +4025,24 @@ section#contacto {
     animation: rx-foco-parpadeo 2.4s ease-in-out infinite;
 }
 
-/* Saludo breve de entrada: aparece y se desvanece solo. */
+/* Saludo breve de entrada, adornado con una guirnalda de pino navideña. */
 .rx-navidad__saludo {
     position: absolute;
-    top: clamp(82px, 9vw, 120px);
+    top: clamp(96px, 10vw, 132px);
     left: 50%;
     z-index: 5;
-    padding: 0.6rem 1.4rem;
-    border-radius: 16px;
+    width: min(92vw, 420px);
+    padding: 1.35rem 1.5rem 1.35rem;
+    border-radius: 18px;
     text-align: center;
     color: #ffffff;
     pointer-events: none;
-    background: linear-gradient(135deg, rgba(15, 23, 42, 0.9), rgba(120, 53, 15, 0.85));
-    border: 2px solid rgba(251, 191, 36, 0.8);
-    box-shadow: 0 14px 34px rgba(2, 6, 23, 0.45), 0 0 26px rgba(251, 191, 36, 0.35);
+    background: linear-gradient(150deg, rgba(4, 41, 24, 0.94), rgba(21, 83, 45, 0.92) 55%, rgba(127, 29, 29, 0.9));
+    border: 2px solid rgba(251, 191, 36, 0.85);
+    box-shadow:
+        0 16px 38px rgba(2, 6, 23, 0.5),
+        0 0 30px rgba(251, 191, 36, 0.32),
+        inset 0 0 26px rgba(22, 163, 74, 0.28);
     animation: rx-saludo-entrada 5.2s ease-in-out forwards;
 }
 
@@ -4062,7 +4066,99 @@ section#contacto {
     }
 }
 
+/* Guirnalda de pino: la misma pieza arriba y abajo (la inferior, volteada). */
+.rx-saludo__guirnalda {
+    position: absolute;
+    left: 0;
+    z-index: 1;
+    width: 100%;
+    height: auto;
+    pointer-events: none;
+    filter: drop-shadow(0 3px 4px rgba(2, 6, 23, 0.5));
+}
+
+.rx-saludo__guirnalda--superior {
+    top: -18px;
+}
+
+.rx-saludo__guirnalda--inferior {
+    bottom: -18px;
+    transform: scaleY(-1);
+}
+
+.rx-saludo__ramas use {
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* Moño rojo que remata la guirnalda, centrado sobre el saludo. */
+.rx-saludo__moño {
+    position: absolute;
+    top: -40px;
+    left: 50%;
+    z-index: 3;
+    width: 82px;
+    height: auto;
+    transform: translateX(-50%);
+    pointer-events: none;
+    filter: drop-shadow(0 4px 7px rgba(2, 6, 23, 0.55));
+}
+
+.rx-moño__lazo {
+    fill: url(#rxMoñoRojo);
+}
+
+.rx-moño__cola {
+    fill: #b91c1c;
+}
+
+.rx-moño__nudo {
+    fill: url(#rxMoñoNudo);
+}
+
+/* Bolas rojas y doradas repartidas sobre las guirnaldas. */
+.rx-saludo__bola {
+    position: absolute;
+    z-index: 2;
+    width: 15px;
+    height: 15px;
+    margin-left: -7.5px;
+    border-radius: 50%;
+    pointer-events: none;
+    background: radial-gradient(circle at 34% 28%, #ffffff 2%, var(--rx-bola, #ef4444) 44%, rgba(0, 0, 0, 0.55) 125%);
+    box-shadow:
+        0 2px 5px rgba(2, 6, 23, 0.55),
+        inset 0 -3px 5px rgba(0, 0, 0, 0.35);
+    animation: rx-bola-brillo 2.6s ease-in-out infinite;
+}
+
+.rx-saludo__bola::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 3.5px;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.85);
+}
+
+@keyframes rx-bola-brillo {
+    0%,
+    100% {
+        filter: brightness(1);
+        transform: scale(1);
+    }
+    50% {
+        filter: brightness(1.35);
+        transform: scale(1.08);
+    }
+}
+
 .rx-navidad__titulo {
+    position: relative;
+    z-index: 4;
     margin: 0;
     font-weight: 700;
     font-size: clamp(1.1rem, 2.4vw, 1.6rem);
@@ -4073,9 +4169,11 @@ section#contacto {
 }
 
 .rx-navidad__texto {
+    position: relative;
+    z-index: 4;
     margin: 0;
     font-size: clamp(0.78rem, 1.4vw, 0.95rem);
-    color: rgba(255, 255, 255, 0.88);
+    color: rgba(255, 255, 255, 0.9);
 }
 
 /* Con "reducir movimiento" activado se omite la decoracion por completo. */

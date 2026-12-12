@@ -108,10 +108,62 @@
             </g>
         </svg>
     </div>
-    {# Saludo breve de entrada: aparece y se desvanece solo. #}
+    {# Saludo breve de entrada, adornado con una guirnalda de pino navideña:
+       ramas verdes con bolas rojas y doradas, un moño rojo arriba y la misma
+       guirnalda reflejada abajo. Todo centrado y sin capturar clics. #}
     <div class="rx-navidad__saludo" id="rxSaludo">
+        {% macro guirnalda_pino(ubicacion) %}
+        <svg class="rx-saludo__guirnalda rx-saludo__guirnalda--{{ ubicacion }}" viewBox="0 0 600 64" role="presentation" focusable="false">
+            <defs>
+                <g id="rxPinoTuft-{{ ubicacion }}">
+                    <line x1="0" y1="0" x2="-20" y2="9"/>
+                    <line x1="0" y1="0" x2="-16" y2="20"/>
+                    <line x1="0" y1="0" x2="-8" y2="25"/>
+                    <line x1="0" y1="0" x2="0" y2="27"/>
+                    <line x1="0" y1="0" x2="8" y2="25"/>
+                    <line x1="0" y1="0" x2="16" y2="20"/>
+                    <line x1="0" y1="0" x2="20" y2="9"/>
+                </g>
+            </defs>
+            {% set verdes = ['#22c55e', '#16a34a', '#15803d'] %}
+            <g class="rx-saludo__ramas">
+                {% for i in range(0, 26) %}
+                {% set t = i / 25 %}
+                <use href="#rxPinoTuft-{{ ubicacion }}" transform="translate({{ '%.1f'|format(t * 600) }} {{ '%.1f'|format(10 + 14 * 4 * t * (1 - t)) }}) scale({{ '%.2f'|format(0.82 + (i % 3) * 0.14) }})" style="stroke: {{ verdes[i % 3] }}"/>
+                {% endfor %}
+            </g>
+        </svg>
+        {% endmacro %}
+        {{ guirnalda_pino('superior') }}
+        <svg class="rx-saludo__moño" viewBox="0 0 120 84" role="presentation" focusable="false">
+            <defs>
+                <linearGradient id="rxMoñoRojo" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#f87171"/>
+                    <stop offset="55%" stop-color="#dc2626"/>
+                    <stop offset="100%" stop-color="#991b1b"/>
+                </linearGradient>
+                <radialGradient id="rxMoñoNudo" cx="35%" cy="30%" r="80%">
+                    <stop offset="0%" stop-color="#fffbeb"/>
+                    <stop offset="45%" stop-color="#fbbf24"/>
+                    <stop offset="100%" stop-color="#b45309"/>
+                </radialGradient>
+            </defs>
+            <path class="rx-moño__cola" d="M56 46 C 48 64 38 74 22 82 C 42 76 54 60 60 50 Z"/>
+            <path class="rx-moño__cola" d="M64 46 C 72 64 82 74 98 82 C 78 76 66 60 60 50 Z"/>
+            <path class="rx-moño__lazo" d="M60 40 C 44 16 14 12 10 34 C 7 54 42 58 60 46 Z"/>
+            <path class="rx-moño__lazo" d="M60 40 C 76 16 106 12 110 34 C 113 54 78 58 60 46 Z"/>
+            <circle class="rx-moño__nudo" cx="60" cy="42" r="10"/>
+        </svg>
+        {% set bolas_saludo = [(13, 'roja'), (29, 'oro'), (45, 'roja'), (61, 'oro'), (77, 'roja'), (89, 'oro')] %}
+        {% for pos, color in bolas_saludo %}
+        <span class="rx-saludo__bola" style="left: {{ pos }}%; top: {{ '%.0f'|format(-1 + (loop.index0 % 2) * 9) }}px; --rx-bola: {{ '#ef4444' if color == 'roja' else '#fbbf24' }}; animation-delay: {{ '%.2f'|format(loop.index0 * 0.28) }}s;"></span>
+        {% endfor %}
         <p class="rx-navidad__titulo">¡Feliz Navidad!</p>
         <p class="rx-navidad__texto">Fiestas seguras junto a tu familia</p>
+        {{ guirnalda_pino('inferior') }}
+        {% for pos, color in bolas_saludo %}
+        <span class="rx-saludo__bola" style="left: {{ pos }}%; bottom: {{ '%.0f'|format(-1 + (loop.index0 % 2) * 9) }}px; --rx-bola: {{ '#ef4444' if color == 'roja' else '#fbbf24' }}; animation-delay: {{ '%.2f'|format(loop.index0 * 0.28 + 0.6) }}s;"></span>
+        {% endfor %}
     </div>
     {% endif %}
     <div class="hero-carousel" aria-hidden="true">
