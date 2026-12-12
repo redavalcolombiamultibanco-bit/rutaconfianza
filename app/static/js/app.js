@@ -2957,6 +2957,39 @@
         });
     }
 
+    // --- Animacion navidena temporal (pagina principal) ---
+    // La guirnalda, el trineo y la nieve son decorativos; el saludo de entrada se
+    // retira solo para no estorbar y no vuelve a mostrarse en la misma sesion.
+    function setupNavidadAnimacion() {
+        if (!document.getElementById("rxNavidad")) {
+            return;
+        }
+
+        const saludo = document.getElementById("rxSaludo");
+        if (!saludo) {
+            return;
+        }
+
+        let yaVista = false;
+        try {
+            yaVista = window.sessionStorage.getItem("rx-navidad-vista") === "1";
+            window.sessionStorage.setItem("rx-navidad-vista", "1");
+        } catch (error) {
+            // Si el navegador bloquea la sesion, el saludo simplemente se repite.
+            yaVista = false;
+        }
+
+        if (yaVista) {
+            saludo.remove();
+            return;
+        }
+
+        // El saludo se desvanece con CSS; aqui solo se retira del DOM.
+        window.setTimeout(function () {
+            saludo.remove();
+        }, 5400);
+    }
+
     // --- Arranque y ciclo de vida de la pagina ---
     // Al volver a la pestana se reintenta el wake lock si el GPS sigue activo;
     // al salir de la pagina se detiene la vigilancia del GPS.
@@ -2990,5 +3023,6 @@
         setupChatForm();
         setupDriverControls();
         setupSchoolCatalogForms();
+        setupNavidadAnimacion();
     });
 })();

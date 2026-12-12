@@ -3848,3 +3848,242 @@ section#contacto {
         background-position: 34% center;
     }
 }
+
+/* --- Animacion navidena temporal (pagina principal) ------------------------- */
+/* Decoracion de temporada: guirnalda de luces colgada del hero, trineo de Papa
+   Noel con renos cruzando el cielo y nieve sobre toda la pagina. Se activa en
+   diciembre y se apaga sola en enero. Ninguna capa captura clics
+   (pointer-events: none), asi que no interfiere con el portal ni los formularios. */
+
+.rx-navidad {
+    position: fixed;
+    inset: 0;
+    z-index: 1049;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.rx-navidad__nieve {
+    position: absolute;
+    inset: 0;
+}
+
+/* Cada copo cae con su propia posicion, tamano, retraso y velocidad. */
+.rx-copo {
+    position: absolute;
+    top: -10vh;
+    left: var(--rx-x, 50%);
+    width: var(--rx-tamano, 6px);
+    height: var(--rx-tamano, 6px);
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #ffffff, #dbeafe 72%);
+    box-shadow: 0 0 7px rgba(255, 255, 255, 0.9), 0 0 3px rgba(148, 163, 184, 0.6);
+    opacity: 0.75;
+    animation: rx-caida-nieve var(--rx-duracion, 9s) linear var(--rx-retraso, 0s) infinite;
+}
+
+@keyframes rx-caida-nieve {
+    0% {
+        transform: translate3d(0, -10vh, 0);
+        opacity: 0;
+    }
+    10% {
+        opacity: 0.85;
+    }
+    90% {
+        opacity: 0.85;
+    }
+    100% {
+        transform: translate3d(18px, 110vh, 0);
+        opacity: 0;
+    }
+}
+
+/* Guirnalda de luces colgada del borde superior del hero. */
+.rx-guirnalda {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 3;
+    width: 100%;
+    height: 72px;
+    pointer-events: none;
+    transform-origin: top center;
+    animation: rx-guirnalda-mecer 6s ease-in-out infinite alternate;
+}
+
+@keyframes rx-guirnalda-mecer {
+    from {
+        transform: rotate(-0.6deg);
+    }
+    to {
+        transform: rotate(0.6deg);
+    }
+}
+
+.rx-guirnalda__cable {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 72px;
+}
+
+.rx-guirnalda__cable path {
+    stroke: #166534;
+    stroke-width: 4;
+    stroke-linecap: round;
+}
+
+/* Cada foco es un circulo HTML, asi que se ve redondo en cualquier pantalla. */
+.rx-foco {
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    margin-left: -6px;
+    border-radius: 50%;
+    background: var(--rx-color, #fbbf24);
+    box-shadow: 0 0 10px 3px var(--rx-color, #fbbf24);
+    animation: rx-foco-parpadeo 1.8s ease-in-out infinite;
+}
+
+.rx-foco::after {
+    content: "";
+    position: absolute;
+    top: 2.5px;
+    left: 3px;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.9);
+}
+
+@keyframes rx-foco-parpadeo {
+    0%,
+    100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.32;
+    }
+}
+
+/* Trineo de Papa Noel con dos renos cruzando el cielo del hero. */
+.rx-trineo {
+    position: absolute;
+    top: 66px;
+    left: 0;
+    z-index: 2;
+    width: min(52vw, 400px);
+    min-width: 230px;
+    pointer-events: none;
+    animation: rx-trineo-vuelo 20s linear 0.8s infinite;
+}
+
+@keyframes rx-trineo-vuelo {
+    0% {
+        transform: translate3d(-110%, 0, 0);
+        opacity: 0;
+    }
+    8% {
+        opacity: 1;
+    }
+    86% {
+        opacity: 1;
+    }
+    100% {
+        transform: translate3d(170vw, 0, 0);
+        opacity: 0;
+    }
+}
+
+.rx-trineo__svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    filter: drop-shadow(0 0 8px rgba(251, 191, 36, 0.55)) drop-shadow(0 8px 16px rgba(2, 6, 23, 0.45));
+    animation: rx-trineo-flotar 3.4s ease-in-out infinite alternate;
+}
+
+@keyframes rx-trineo-flotar {
+    from {
+        transform: translateY(-6px) rotate(-1.4deg);
+    }
+    to {
+        transform: translateY(8px) rotate(1.4deg);
+    }
+}
+
+/* El color de la silueta lo heredan el trineo, los renos y las riendas. */
+.rx-trineo__figura {
+    color: #fde68a;
+    fill: currentColor;
+}
+
+.rx-trineo__estela circle {
+    fill: #fef3c7;
+    opacity: 0.85;
+    animation: rx-foco-parpadeo 2.4s ease-in-out infinite;
+}
+
+/* Saludo breve de entrada: aparece y se desvanece solo. */
+.rx-navidad__saludo {
+    position: absolute;
+    top: clamp(82px, 9vw, 120px);
+    left: 50%;
+    z-index: 5;
+    padding: 0.6rem 1.4rem;
+    border-radius: 16px;
+    text-align: center;
+    color: #ffffff;
+    pointer-events: none;
+    background: linear-gradient(135deg, rgba(15, 23, 42, 0.9), rgba(120, 53, 15, 0.85));
+    border: 2px solid rgba(251, 191, 36, 0.8);
+    box-shadow: 0 14px 34px rgba(2, 6, 23, 0.45), 0 0 26px rgba(251, 191, 36, 0.35);
+    animation: rx-saludo-entrada 5.2s ease-in-out forwards;
+}
+
+@keyframes rx-saludo-entrada {
+    0% {
+        opacity: 0;
+        transform: translate(-50%, -16px) scale(0.94);
+    }
+    10% {
+        opacity: 1;
+        transform: translate(-50%, 0) scale(1);
+    }
+    78% {
+        opacity: 1;
+        transform: translate(-50%, 0) scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: translate(-50%, -12px) scale(0.98);
+        visibility: hidden;
+    }
+}
+
+.rx-navidad__titulo {
+    margin: 0;
+    font-weight: 700;
+    font-size: clamp(1.1rem, 2.4vw, 1.6rem);
+    background: linear-gradient(90deg, #fde68a, #fca5a5, #86efac);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+.rx-navidad__texto {
+    margin: 0;
+    font-size: clamp(0.78rem, 1.4vw, 0.95rem);
+    color: rgba(255, 255, 255, 0.88);
+}
+
+/* Con "reducir movimiento" activado se omite la decoracion por completo. */
+@media (prefers-reduced-motion: reduce) {
+    .rx-navidad,
+    .rx-guirnalda,
+    .rx-trineo,
+    .rx-navidad__saludo {
+        display: none;
+    }
+}

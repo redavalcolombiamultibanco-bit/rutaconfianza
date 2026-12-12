@@ -1,4 +1,5 @@
 """Configuraciones de entorno para Ruta Confianza."""
+from datetime import date
 from pathlib import Path
 import os
 import secrets
@@ -6,6 +7,23 @@ from dotenv import load_dotenv
 
 load_dotenv()
 BASE_DIR = Path(__file__).resolve().parent
+
+
+def _navidad_activa():
+    """Indica si la animacion navidena temporal debe mostrarse.
+
+    Es una decoracion de temporada: se activa sola del 1 de diciembre al
+    6 de enero y queda apagada el resto del ano, sin necesidad de tocar el
+    codigo cuando pasen las fiestas. La variable NAVIDAD_ANIMACION permite
+    forzarla (1/true/si) o desactivarla (0/false/no) en cualquier momento.
+    """
+    valor = os.getenv("NAVIDAD_ANIMACION", "").strip().lower()
+    if valor in {"1", "true", "si", "yes"}:
+        return True
+    if valor in {"0", "false", "no"}:
+        return False
+    hoy = date.today()
+    return hoy.month == 12 or (hoy.month == 1 and hoy.day <= 6)
 
 
 def _cors_origins():
@@ -48,6 +66,8 @@ class Config:
     APP_NAME = "Ruta Confianza"
     COMPANY_NAME = "Ruta Confianza"
     BRAND_LOGO = "images/logo-ruta-confianza.jpg"
+    # Decoracion navidena temporal de la pagina principal (ver _navidad_activa).
+    NAVIDAD_ANIMACION = _navidad_activa()
     MAP_DEFAULT_LAT = float(os.getenv("MAP_DEFAULT_LAT", "5.33775"))
     MAP_DEFAULT_LNG = float(os.getenv("MAP_DEFAULT_LNG", "-72.39586"))
     MAP_DEFAULT_ZOOM = int(os.getenv("MAP_DEFAULT_ZOOM", "14"))
