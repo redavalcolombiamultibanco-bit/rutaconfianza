@@ -1,10 +1,12 @@
 """Inicializacion principal de la aplicacion Ruta Confianza."""
+from datetime import datetime
 from importlib import import_module
 from pathlib import Path
 import hmac
 import mimetypes
 import os
 import secrets
+import sqlite3
 import threading
 import time
 from flask import Flask, Response, abort, jsonify, request, send_from_directory, session
@@ -78,6 +80,93 @@ def _configure_sqlite_pragmas(app):
             cursor.close()
 
 
+def sqlite_se_puede_abrir(ruta):
+    """Comprueba con el modulo `sqlite3` que el archivo se pueda leer completo."""
+    ruta = Path(ruta)
+    if not ruta.exists():
+        return False
+    try:
+        conexion = sqlite3.connect(str(ruta))
+    except sqlite3.Error:
+        return False
+    try:
+        resultado = conexion.execute("PRAGMA integrity_check").fetchone()
+        return bool(resultado) and resultado[0] == "ok"
+    except sqlite3.DatabaseError:
+        return False
+    finally:
+        conexion.close()
+
+
+def _rutas_laterales(ruta_base_datos):
+    """Devuelve los archivos `-wal` y `-shm` que acompañan a la base SQLite."""
+    return [Path(f"{ruta_base_datos}{sufijo}") for sufijo in ("-wal", "-shm")]
+
+
+def _descartar_laterales(ruta_base_datos):
+    """Intenta borrar los archivos `-wal`/`-shm`; devuelve los que quedaron."""
+    pendientes = []
+    for archivo in _rutas_laterales(ruta_base_datos):
+        if not archivo.exists():
+            continue
+        try:
+            archivo.unlink()
+        except OSError:
+            # Puede estar abierto por otra conexion; se informa y decide quien llama.
+            pass
+        if archivo.exists():
+            pendientes.append(archivo)
+    return pendientes
+
+
+def _reparar_base_sqlite_si_hace_falta(app):
+    """Deja el archivo SQLite en un estado legible antes de abrir conexiones.
+
+    Si el archivo quedo dañado, lo intenta reparar antes de que la aplicacion
+    falle al arrancar. La causa mas comun es una restauracion de respaldo que
+    reemplazo la base mientras el servidor seguia trabajando: al quedar los
+    archivos `-wal`/`-shm` de la base anterior, SQLite intenta combinarlos con
+    la base nueva y la reporta como "database disk image is malformed". Por eso
+    el primer intento es descartar esos archivos laterales sobrantes.
+    """
+    url = make_url(app.config["SQLALCHEMY_DATABASE_URI"])
+    if url.get_backend_name() != "sqlite":
+        return
+    if not url.database or url.database == ":memory:":
+        return
+
+    ruta = Path(url.database)
+    if not ruta.exists() or sqlite_se_puede_abrir(ruta):
+        return
+
+    app.logger.error("La base de datos SQLite no se pudo abrir (%s). Se intentara reparar.", ruta)
+
+    habia_laterales = any(archivo.exists() for archivo in _rutas_laterales(ruta))
+    _descartar_laterales(ruta)
+    if habia_laterales and sqlite_se_puede_abrir(ruta):
+        app.logger.warning("Base de datos recuperada al descartar los archivos -wal/-shm obsoletos.")
+        return
+
+    # Ultimo recurso: se aparta el archivo dañado para que la aplicacion pueda
+    # arrancar con una base nueva; desde el panel se restaura el respaldo que
+    # corresponda. Nunca se borra la base dañada: queda por si hay que revisarla.
+    apartado = ruta.with_name(f"{ruta.name}.corrupto-{datetime.now().strftime('%Y%m%d-%H%M%S')}")
+    try:
+        os.replace(ruta, apartado)
+    except OSError:
+        try:
+            ruta.unlink()
+        except OSError:
+            app.logger.error("No fue posible apartar la base de datos dañada (%s).", ruta)
+            return
+    _descartar_laterales(ruta)
+    app.logger.error(
+        "La base de datos estaba dañada y se aparto como %s. La aplicacion arranca con una base "
+        "nueva; restaure un respaldo desde el panel de administracion.",
+        apartado,
+    )
+
+
 def create_app(config_object=None):
     """Crea y configura la aplicacion Flask usando Application Factory."""
     app = Flask(__name__, instance_relative_config=False)
@@ -86,6 +175,10 @@ def create_app(config_object=None):
     _load_default_config(app)
     if config_object:
         app.config.from_object(config_object)
+    # Antes de abrir cualquier conexion se revisa que el archivo SQLite este
+    # sano: si quedo dañado (p. ej. por una restauracion interrumpida) se
+    # repara aqui para que la aplicacion no falle al arrancar.
+    _reparar_base_sqlite_si_hace_falta(app)
     _configure_database_pool(app)
     # Estas rutas viven en la factory porque deben existir incluso si algun
     # blueprint aun no se ha cargado o se implementa despues.

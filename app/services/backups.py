@@ -14,7 +14,7 @@ from pathlib import Path
 
 from flask import current_app
 
-from app import db
+from app import db, sqlite_se_puede_abrir
 
 # Nombres de los elementos que se guardan dentro de cada archivo .zip.
 DB_EN_ZIP = "base_datos.db"
@@ -39,6 +39,40 @@ def _ruta_base_datos():
 def _carpeta_uploads():
     """Devuelve la ruta absoluta de la carpeta donde se guardan las fotos subidas."""
     return Path(current_app.config["UPLOAD_FOLDER"]).resolve()
+
+
+def _volcar_wal():
+    """Pasa a la base principal lo que este pendiente en el archivo WAL.
+
+    Con el diario en modo WAL los cambios recientes pueden vivir en el archivo
+    `-wal`. Si se copiara solo el `.db`, la copia quedaria incompleta; por eso
+    antes de respaldar se vuelca todo al archivo principal.
+    """
+    if db.engine.dialect.name != "sqlite":
+        return
+    try:
+        with db.engine.connect() as conexion:
+            conexion.exec_driver_sql("PRAGMA wal_checkpoint(TRUNCATE)")
+    except Exception:
+        # El volcado solo mejora la consistencia de la copia; si la base no
+        # esta en modo WAL el comando no aplica y el respaldo sigue igual.
+        pass
+
+
+def _descartar_laterales(ruta_base_datos):
+    """Intenta eliminar los archivos `-wal`/`-shm`; devuelve los que quedaron."""
+    pendientes = []
+    for sufijo in ("-wal", "-shm"):
+        archivo = Path(f"{ruta_base_datos}{sufijo}")
+        if not archivo.exists():
+            continue
+        try:
+            archivo.unlink()
+        except OSError:
+            pass
+        if archivo.exists():
+            pendientes.append(archivo)
+    return pendientes
 
 
 def _conteos_actuales():
@@ -69,10 +103,11 @@ def _formatear_tamano(bytes_total):
 
 def crear_respaldo(motivo="manual"):
     """Empaqueta la base de datos y las fotos en un archivo zip con marca de tiempo."""
-    # Se confirman y sueltan las transacciones pendientes para que el archivo
-    # SQLite en disco quede consistente antes de copiarlo al zip.
+    # Se confirman y sueltan las transacciones pendientes y se vuelca el WAL,
+    # para que el archivo SQLite en disco quede completo antes de copiarlo.
     db.session.commit()
     db.session.remove()
+    _volcar_wal()
 
     destino = carpeta_respaldos() / f"respaldo-{datetime.now().strftime('%Y%m%d-%H%M%S')}-{motivo}.zip"
     db_path = _ruta_base_datos()
@@ -174,15 +209,34 @@ def restaurar_respaldo(nombre):
         db.session.remove()
         db.engine.dispose()
 
-        # Se escribe en un archivo temporal y se reemplaza de forma atomica para
-        # que ninguna peticion en curso vea la base de datos a medio escribir.
+        # Los archivos `-wal`/`-shm` pertenecen a la base anterior. Si se dejan,
+        # SQLite intenta combinarlos con la base recien restaurada y la reporta
+        # como "database disk image is malformed"; por eso se descartan primero.
+        if _descartar_laterales(destino_db):
+            # Si no se pueden liberar sueltos, conviene abortar ahora, antes de
+            # tocar la base, en vez de dejarla en un estado inconsistente.
+            raise ValueError(
+                "No se pudieron liberar los archivos temporales de la base de datos. "
+                "Intente de nuevo en unos segundos."
+            )
+
+        # Se escribe en un archivo temporal, se valida y solo entonces se
+        # reemplaza de forma atomica: asi ninguna peticion ve la base a medio
+        # escribir y, si la copia viniera dañada, no se pierde la base actual.
         destino_db.parent.mkdir(parents=True, exist_ok=True)
         temporal_db = destino_db.with_name(destino_db.name + ".restaurando")
         try:
             temporal_db.write_bytes(archivo_zip.read(DB_EN_ZIP))
+            if not sqlite_se_puede_abrir(temporal_db):
+                raise ValueError("El respaldo contiene una base de datos dañada o incompleta.")
             os.replace(temporal_db, destino_db)
         finally:
             temporal_db.unlink(missing_ok=True)
+
+        # Se descartan otra vez los laterales, ahora los de la base restaurada,
+        # y se sueltan las conexiones para que las siguientes usen el archivo nuevo.
+        _descartar_laterales(destino_db)
+        db.engine.dispose()
 
         if uploads_dir.exists():
             shutil.rmtree(uploads_dir, ignore_errors=True)
